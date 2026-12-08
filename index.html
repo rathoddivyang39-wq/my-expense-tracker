@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b72">
+<meta name="description" content="My Expense Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>My Expense</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:720px;margin:auto;background:#f3f6fb;color:#172033;font-family:system-ui,sans-serif}
+header{background:#173b72;color:#fff;padding:20px;border-radius:18px;margin-bottom:16px}h1{margin:0 0 5px;font-size:25px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #15294a12}
+.grid,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;font-size:13px;color:#536078;margin:8px 0 5px}
+input,select,button{width:100%;padding:12px;border:1px solid #d5ddeb;border-radius:10px;font:inherit;background:#fff}
+button{background:#173b72;color:#fff;border:0;font-weight:650;margin-top:12px}.secondary{background:#e8eef8;color:#173b72}.danger{background:#a52a2a}
+.stat{background:#f1f5fc;padding:13px;border-radius:12px}.stat b{display:block;font-size:20px;margin-top:4px}
+ul{list-style:none;padding:0;margin:0}li{border-top:1px solid #edf0f5;padding:11px 0;display:flex;justify-content:space-between;gap:8px}
+small{color:#65718a}.muted{opacity:.8;font-size:13px}.right{text-align:right}
+@media(max-width:420px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>My Expense Tracker</h1><div class="muted">आपका रोज़ का खर्च और महीने का हिसाब</div></header>
+<section class="card">
+<div class="grid">
+<div><label>महीने का बजट (₹)</label><input id="budget" type="number" min="0" value="5000"></div>
+<div><label>महीना</label><input id="month" type="month"></div>
+</div>
+<div class="stats" style="margin-top:14px">
+<div class="stat"><small>कुल खर्च</small><b id="spent">₹0</b></div>
+<div class="stat"><small>बाकी बजट</small><b id="left">₹5,000</b></div>
+</div>
+</section>
+<section class="card">
+<h2 style="margin:0 0 8px;font-size:19px">नया खर्च जोड़ें</h2>
+<div class="grid">
+<div><label>तारीख</label><input id="date" type="date"></div>
+<div><label>रकम (₹)</label><input id="amount" type="number" min="1" placeholder="जैसे 120"></div>
+<div><label>कैटेगरी</label><select id="category"><option>खाना</option><option>पेट्रोल</option><option>बाइक</option><option>शॉपिंग</option><option>मोबाइल / रिचार्ज</option><option>घर</option><option>अन्य</option></select></div>
+<div><label>नोट (वैकल्पिक)</label><input id="note" placeholder="कहाँ खर्च किया?"></div>
+</div>
+<button id="add">खर्च सेव करें</button>
+</section>
+<section class="card">
+<h2 style="margin:0 0 10px;font-size:19px">महीने की रिपोर्ट</h2><div id="breakdown"></div>
+<button class="secondary" id="csv">CSV रिपोर्ट डाउनलोड करें</button>
+<button class="secondary" id="copy">रिपोर्ट कॉपी करें</button>
+<button class="danger" id="clear">इस महीने के खर्च हटाएँ</button>
+</section>
+<section class="card"><h2 style="margin:0 0 10px;font-size:19px">खर्च की एंट्री</h2><ul id="entries"></ul></section>
+<script>
+const $=id=>document.getElementById(id), STORE='my-expense-records-v1', BUDGET='my-expense-budget-v1';
+let records=JSON.parse(localStorage.getItem(STORE)||'[]');
+const now=new Date(), localDate=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$('date').value=localDate;$('month').value=localDate.slice(0,7);
+$('budget').value=localStorage.getItem(BUDGET)||'5000';
+const money=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const save=()=>localStorage.setItem(STORE,JSON.stringify(records));
+const monthRecords=()=>records.filter(r=>r.date.slice(0,7)===$('month').value);
+function render(){
+ localStorage.setItem(BUDGET,$('budget').value||'0');
+ const rows=monthRecords(), total=rows.reduce((s,r)=>s+r.amount,0), budget=Number($('budget').value)||0;
+ $('spent').textContent=money(total);$('left').textContent=money(budget-total);
+ const sums={};rows.forEach(r=>sums[r.category]=(sums[r.category]||0)+r.amount);
+ $('breakdown').innerHTML=Object.keys(sums).length?Object.entries(sums).map(([k,v])=>`<p>${k}: <b>${money(v)}</b></p>`).join(''):'<small>इस महीने अभी कोई खर्च दर्ज नहीं है।</small>';
+ $('entries').innerHTML=rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<li><div><b>${r.category}</b><br><small>${r.date}${r.note?' · '+escapeHtml(r.note):''}</small></div><div class="right"><b>${money(r.amount)}</b><br><button class="danger" style="width:auto;padding:5px 9px;margin:4px 0 0" data-del="${r.id}">हटाएँ</button></div></li>`).join('')||'<li><small>अभी कोई एंट्री नहीं।</small></li>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('add').onclick=()=>{const amount=Number($('amount').value);if(!amount||amount<1){alert('कृपया सही रकम लिखें।');return}records.push({id:Date.now(),date:$('date').value,amount,category:$('category').value,note:$('note').value.trim()});save();$('amount').value='';$('note').value='';render();};
+$('entries').onclick=e=>{const id=Number(e.target.dataset.del);if(id){records=records.filter(r=>r.id!==id);save();render();}};
+$('budget').onchange=render;$('month').onchange=render;
+$('clear').onclick=()=>{if(confirm('क्या इस महीने की सभी एंट्री हटानी हैं?')){const m=$('month').value;records=records.filter(r=>r.date.slice(0,7)!==m);save();render();}};
+$('csv').onclick=()=>{const rows=monthRecords(), data=[['Date','Amount','Category','Note'],...rows.map(r=>[r.date,r.amount,r.category,r.note])];const csv=data.map(a=>a.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-expenses-'+$('month').value+'.csv';a.click();URL.revokeObjectURL(a.href);};
+$('copy').onclick=async()=>{const rows=monthRecords(),txt='My Expense Report - '+$('month').value+'\nBudget: '+money($('budget').value)+'\nSpent: '+money(rows.reduce((s,r)=>s+r.amount,0))+'\n'+rows.map(r=>`${r.date} | ${r.category} | ${money(r.amount)} | ${r.note}`).join('\n');try{await navigator.clipboard.writeText(txt);alert('रिपोर्ट कॉपी हो गई।')}catch(e){alert(txt)}};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
